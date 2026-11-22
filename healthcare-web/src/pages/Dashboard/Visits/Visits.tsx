@@ -149,6 +149,12 @@ export function Visits(): JSX.Element {
                   {row.booking.serviceType.name ?? row.booking.serviceType.code}
                 </span>
               ) : null}
+              {(row.booking as { urgencyLevel?: string } | undefined)?.urgencyLevel === 'EMERGENCY' ? (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-rose-600 text-white shadow-2xs">
+                  <span className="h-1.5 w-1.5 rounded-full bg-white animate-ping" />
+                  🚨 SOS EMERGENCY
+                </span>
+              ) : null}
             </div>
             {row.booking?.patient?.fullName ? (
               <p className="text-xs text-ink-600 font-medium flex items-center gap-1 mt-0.5 truncate">

@@ -101,6 +101,16 @@ const PUSH_TEMPLATES: Record<TemplateCode, (data: TemplateData) => PushContent> 
     title: 'Password reset',
     body: 'A password reset code was requested for your account.',
   }),
+
+  EMERGENCY_SOS_DISPATCH: (d) => ({
+    title: '🚨 EMERGENCY SOS PRIORITY PING',
+    body: `Urgent ${d['serviceName']} needed ${d['distanceKm']} km away for ${d['patientName']} (#${d['bookingNumber']}). Respond immediately!`,
+  }),
+
+  EMERGENCY_SOS_CONFIRMED: (d) => ({
+    title: '🚨 Emergency SOS Dispatched',
+    body: `${d['staffName']} (${d['distanceKm']} km away, ETA ~${d['etaMinutes']} min) is responding to #${d['bookingNumber']}.`,
+  }),
 };
 
 export function renderPushContent(code: TemplateCode, data: TemplateData): PushContent {

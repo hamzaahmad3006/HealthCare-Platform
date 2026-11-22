@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { Button } from '../../../constant/Button';
 import { BookingCard } from '../../../component/booking/BookingCard';
+import { EmergencySosPanel } from '../../../component/booking/EmergencySosPanel';
 import { BookingCardSkeleton } from '../../../component/common/Skeleton';
 import { Pagination } from '../../../component/common/Pagination';
 import { TopNav } from '../../../component/common/TopNav';
@@ -188,6 +189,9 @@ export function MyBookings(): JSX.Element {
             </div>
           </div>
         </section>
+
+        {/* ── 1-Click Emergency SOS Priority Dispatch Bar ────────────── */}
+        <EmergencySosPanel onDispatched={m.retry} />
 
         {/* ── Quick-Book Care Services Shelf ─────────────────────────── */}
         {m.services.length > 0 && (
@@ -415,6 +419,7 @@ export function MyBookings(): JSX.Element {
                     currency={b.currency}
                     onClick={() => m.handleOpen(b.id)}
                     highlightUrgency={b.urgencyLevel === 'URGENT' || b.urgencyLevel === 'EMERGENCY'}
+                    urgencyLevel={b.urgencyLevel}
                   />
                 ))}
               </div>

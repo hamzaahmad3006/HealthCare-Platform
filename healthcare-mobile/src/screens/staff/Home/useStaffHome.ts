@@ -12,11 +12,14 @@ const ACTIVE_STATUSES = ['SCHEDULED', 'ASSIGNED', 'EN_ROUTE', 'CHECKED_IN'];
 
 export interface NextPatientInfo {
   visitId: string;
+  bookingNumber: string;
   patientName: string;
   serviceLabel: string;
   scheduledStartAt: string;
   addressLine: string | null;
   addressCity: string | null;
+  isEmergency?: boolean;
+  specialInstructions?: string | null;
 }
 
 export interface LaterVisit {
@@ -32,6 +35,7 @@ export function useStaffHome() {
   const [todayCount, setTodayCount] = useState(0);
   const [completedCount, setCompletedCount] = useState(0);
   const [nextPatient, setNextPatient] = useState<NextPatientInfo | null>(null);
+  const [emergencyVisit, setEmergencyVisit] = useState<NextPatientInfo | null>(null);
   const [laterToday, setLaterToday] = useState<LaterVisit[]>([]);
   const [available, setAvailable] = useState(true);
   const [togglingDuty, setTogglingDuty] = useState(false);
@@ -57,7 +61,12 @@ export function useStaffHome() {
 
       const active = visits
         .filter((v) => ACTIVE_STATUSES.includes(v.status))
-        .sort((a, b) => new Date(a.scheduledStartAt).getTime() - new Date(b.scheduledStartAt).getTime());
+        .sort((a, b) => {
+          const aEmerg = a.booking.urgencyLevel === 'EMERGENCY' ? 0 : 1;
+          const bEmerg = b.booking.urgencyLevel === 'EMERGENCY' ? 0 : 1;
+          if (aEmerg !== bEmerg) return aEmerg - bEmerg;
+          return new Date(a.scheduledStartAt).getTime() - new Date(b.scheduledStartAt).getTime();
+        });
 
       const patientIds = Array.from(new Set(active.map((v) => v.booking.patientId)));
       let nameById = new Map<string, string>();
@@ -89,16 +98,22 @@ export function useStaffHome() {
         } catch {
           // Non-critical — card just omits the address.
         }
-        setNextPatient({
+        const headInfo: NextPatientInfo = {
           visitId: head.id,
-          patientName: nameById.get(head.booking.patientId) ?? head.booking.bookingNumber,
+          bookingNumber: head.booking.bookingNumber,
+          patientName: nameById.get(head.booking.patientId) ?? head.booking.patient?.fullName ?? head.booking.bookingNumber,
           serviceLabel: serviceLabelFromCode(head.booking.serviceType.code),
           scheduledStartAt: head.scheduledStartAt,
           addressLine,
           addressCity,
-        });
+          isEmergency: head.booking.urgencyLevel === 'EMERGENCY',
+          specialInstructions: head.booking.specialInstructions ?? null,
+        };
+        setNextPatient(headInfo);
+        setEmergencyVisit(headInfo.isEmergency ? headInfo : null);
       } else {
         setNextPatient(null);
+        setEmergencyVisit(null);
       }
 
       setLaterToday(
@@ -142,6 +157,7 @@ export function useStaffHome() {
     todayCount,
     completedCount,
     nextPatient,
+    emergencyVisit,
     laterToday,
     available,
     togglingDuty,

@@ -15,6 +15,7 @@ export const API = {
   BOOKINGS: {
     LIST: '/bookings',
     CREATE: '/bookings',
+    EMERGENCY_SOS: '/bookings/emergency-sos',
     DOCTOR_REQUESTS: '/bookings?doctorRequestsOnly=true',
     DOCTOR_ACCEPT: (id: string) => `/bookings/${id}/doctor-accept`,
     DOCTOR_PROPOSE_TIME: (id: string) => `/bookings/${id}/doctor-propose-time`,

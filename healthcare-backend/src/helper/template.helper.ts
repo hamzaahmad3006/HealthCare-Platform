@@ -15,7 +15,9 @@ export type TemplateCode =
   | 'STAFF_INVITE'
   | 'STAFF_UPGRADE'
   | 'STAFF_VERIFIED'
-  | 'PASSWORD_RESET';
+  | 'PASSWORD_RESET'
+  | 'EMERGENCY_SOS_DISPATCH'
+  | 'EMERGENCY_SOS_CONFIRMED';
 
 type TemplateData = Record<string, string | number | undefined>;
 
@@ -72,6 +74,12 @@ const TEMPLATES: Record<TemplateCode, (data: TemplateData) => string> = {
 
   PASSWORD_RESET: (d) =>
     `🔐 *HomeHealth — Password Reset*\n\nYour one-time reset code is:\n\n*${d['otp']}*\n\nThis code expires in 15 minutes. If you did not request a password reset, please ignore this message.\n\n— HomeHealth Team`,
+
+  EMERGENCY_SOS_DISPATCH: (d) =>
+    `🚨 *EMERGENCY SOS PRIORITY PING* — Urgent ${d['serviceName']} requested for *${d['patientName']}* at ${d['addressLine']} (~${d['distanceKm']} km away, ETA ~${d['etaMinutes']} min). Booking #${d['bookingNumber']}. Respond immediately!`,
+
+  EMERGENCY_SOS_CONFIRMED: (d) =>
+    `🚨 *Emergency SOS Dispatched!* Booking #${d['bookingNumber']} (${d['serviceName']}). Nearest specialist *${d['staffName']}* (~${d['distanceKm']} km away, ETA ~${d['etaMinutes']} min) received your priority SOS ping and is en route.`,
 };
 
 export function renderTemplate(code: TemplateCode, data: TemplateData): string {

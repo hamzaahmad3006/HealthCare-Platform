@@ -39,6 +39,7 @@ export const API = {
   },
   BOOKINGS: {
     LIST: '/bookings',
+    EMERGENCY_SOS: '/bookings/emergency-sos',
     DOCTOR_REQUESTS: '/bookings?doctorRequestsOnly=true',
     BY_ID: (id: string): string => `/bookings/${id}`,
     CONFIRM: (id: string): string => `/bookings/${id}/confirm`,

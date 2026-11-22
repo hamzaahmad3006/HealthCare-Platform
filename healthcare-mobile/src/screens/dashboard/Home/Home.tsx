@@ -4,14 +4,23 @@ import {
   Text,
   ScrollView,
   TouchableOpacity,
+  TextInput,
+  Modal,
+  Linking,
   StyleSheet,
   StatusBar,
   ActivityIndicator,
 } from 'react-native';
 import { MaterialDesignIcons } from '@react-native-vector-icons/material-design-icons/static';
 import { Colors, FontSize, Spacing, Radius } from '../../../constants/theme';
-import { useHome } from './useHome';
+import { useHome, type SosServiceCode } from './useHome';
 import { useUnreadBadge } from '../../shared/Notifications/useUnreadBadge';
+
+const SOS_UNITS: { code: SosServiceCode; label: string; icon: 'ambulance' | 'bandage' | 'stethoscope' }[] = [
+  { code: 'AMBULANCE', label: 'Ambulance', icon: 'ambulance' },
+  { code: 'NURSING', label: 'Nurse SOS', icon: 'bandage' },
+  { code: 'VISITING_DOCTOR', label: 'Doctor SOS', icon: 'stethoscope' },
+];
 
 function formatWhen(iso: string): string {
   const d = new Date(iso);
@@ -22,6 +31,7 @@ export function Home(): JSX.Element {
   const {
     firstName, greeting, nextBooking, loading,
     services, servicesLoading, goToBooking, goToNewBooking, goToNotifications,
+    sosUnit, setSosUnit, sosNotes, setSosNotes, sosLoading, sosResult, dismissSosResult, triggerEmergencySos,
   } = useHome();
   const unreadCount = useUnreadBadge();
 
@@ -55,6 +65,68 @@ export function Home(): JSX.Element {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
+        {/* ── 1-Click Emergency SOS Priority Dispatch Card ── */}
+        <View style={styles.sosCard}>
+          <View style={styles.sosBadgeRow}>
+            <MaterialDesignIcons name="alarm-light" size={16} color="#FECDD3" />
+            <Text style={styles.sosBadgeText}>1-CLICK EMERGENCY SOS DISPATCH</Text>
+          </View>
+          <Text style={styles.sosTitle}>Need Urgent Medical Help Now?</Text>
+          <Text style={styles.sosSubtitle}>
+            Automatically locates our nearest verified on-duty staff via GPS and sends an immediate priority SOS ping.
+          </Text>
+
+          {/* Unit selector chips */}
+          <View style={styles.sosChipsRow}>
+            {SOS_UNITS.map((u) => {
+              const active = sosUnit === u.code;
+              return (
+                <TouchableOpacity
+                  key={u.code}
+                  style={[styles.sosChip, active && styles.sosChipActive]}
+                  onPress={() => setSosUnit(u.code)}
+                  activeOpacity={0.8}
+                >
+                  <MaterialDesignIcons
+                    name={u.icon}
+                    size={15}
+                    color={active ? '#881337' : '#FFE4E6'}
+                  />
+                  <Text style={[styles.sosChipText, active && styles.sosChipTextActive]}>
+                    {u.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          <TextInput
+            style={styles.sosInput}
+            value={sosNotes}
+            onChangeText={setSosNotes}
+            placeholder="Optional: Brief emergency note (e.g. chest pain, high fever)..."
+            placeholderTextColor="rgba(255,228,230,0.65)"
+          />
+
+          <TouchableOpacity
+            style={[styles.sosTriggerBtn, sosLoading && { opacity: 0.7 }]}
+            onPress={() => void triggerEmergencySos()}
+            disabled={sosLoading}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel="Trigger 1-Click Emergency SOS Dispatch"
+          >
+            {sosLoading ? (
+              <ActivityIndicator color="#FFFFFF" size="small" />
+            ) : (
+              <MaterialDesignIcons name="alarm-light" size={20} color="#FFFFFF" />
+            )}
+            <Text style={styles.sosTriggerBtnText}>
+              {sosLoading ? 'PINGING NEAREST STAFF...' : 'TRIGGER 1-CLICK SOS DISPATCH'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+
         {/* ── Next Appointment ── */}
         <Text style={styles.sectionTitle}>Next Appointment</Text>
         {loading ? (
@@ -119,6 +191,75 @@ export function Home(): JSX.Element {
           </View>
         )}
       </ScrollView>
+
+      {/* ── Emergency SOS Dispatch Confirmation Modal ── */}
+      <Modal
+        visible={Boolean(sosResult)}
+        transparent
+        animationType="slide"
+        onRequestClose={dismissSosResult}
+      >
+        <View style={styles.sosModalBackdrop}>
+          <View style={styles.sosModalBox}>
+            <View style={styles.sosModalHeader}>
+              <Text style={styles.sosModalTag}>🚨 PRIORITY SOS PING DISPATCHED</Text>
+              <Text style={styles.sosModalTitle}>Emergency Response Activated</Text>
+              {sosResult && (
+                <Text style={styles.sosModalSub}>
+                  Booking #{sosResult.booking.bookingNumber} • {sosResult.pingedStaffCount} nearby clinician(s) pinged
+                </Text>
+              )}
+            </View>
+
+            {sosResult?.dispatchedStaff ? (
+              <View style={styles.sosStaffBox}>
+                <Text style={styles.sosStaffMatchedLabel}>✓ NEAREST RESPONDER MATCHED</Text>
+                <Text style={styles.sosStaffName}>{sosResult.dispatchedStaff.fullName}</Text>
+                <Text style={styles.sosStaffCode}>Staff ID: {sosResult.dispatchedStaff.staffCode}</Text>
+
+                <View style={styles.sosMetricsRow}>
+                  <View style={styles.sosMetricPill}>
+                    <Text style={styles.sosMetricLabel}>DISTANCE</Text>
+                    <Text style={styles.sosMetricVal}>{sosResult.dispatchedStaff.distanceKm} km away</Text>
+                  </View>
+                  <View style={styles.sosMetricPill}>
+                    <Text style={styles.sosMetricLabel}>PRIORITY ETA</Text>
+                    <Text style={styles.sosMetricVal}>~{sosResult.dispatchedStaff.etaMinutes} mins</Text>
+                  </View>
+                </View>
+
+                <TouchableOpacity
+                  style={styles.sosCallBtn}
+                  onPress={() => {
+                    if (sosResult.dispatchedStaff?.phone) {
+                      void Linking.openURL(`tel:${sosResult.dispatchedStaff.phone}`);
+                    }
+                  }}
+                >
+                  <MaterialDesignIcons name="phone" size={16} color="#FFFFFF" />
+                  <Text style={styles.sosCallBtnText}>Call {sosResult.dispatchedStaff.fullName}</Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
+
+            <View style={styles.sosModalActions}>
+              <TouchableOpacity style={styles.sosCloseBtn} onPress={dismissSosResult}>
+                <Text style={styles.sosCloseBtnText}>Close</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.sosTrackBtn}
+                onPress={() => {
+                  const id = sosResult?.booking.id;
+                  dismissSosResult();
+                  if (id) goToBooking(id);
+                }}
+              >
+                <Text style={styles.sosTrackBtnText}>Track Live on Radar Map →</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -297,6 +438,218 @@ const styles = StyleSheet.create({
   viewDetailsTxt: {
     fontSize: FontSize.sm,
     fontWeight: '700',
+    color: Colors.white,
+  },
+
+  /* 1-Click Emergency SOS Card */
+  sosCard: {
+    backgroundColor: '#881337',
+    borderRadius: Radius.lg,
+    padding: Spacing.md,
+    borderWidth: 1.5,
+    borderColor: '#F43F5E',
+    gap: 10,
+    marginBottom: Spacing.xs,
+    shadowColor: '#881337',
+    shadowOpacity: 0.25,
+    shadowRadius: 12,
+    elevation: 5,
+  },
+  sosBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  sosBadgeText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#FECDD3',
+    letterSpacing: 0.7,
+  },
+  sosTitle: {
+    fontSize: FontSize.lg,
+    fontWeight: '800',
+    color: Colors.white,
+  },
+  sosSubtitle: {
+    fontSize: FontSize.xs,
+    color: '#FFE4E6',
+    lineHeight: 17,
+  },
+  sosChipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  sosChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: Radius.md,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.2)',
+  },
+  sosChipActive: {
+    backgroundColor: Colors.white,
+    borderColor: Colors.white,
+  },
+  sosChipText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#FFE4E6',
+  },
+  sosChipTextActive: {
+    color: '#881337',
+  },
+  sosInput: {
+    backgroundColor: 'rgba(0,0,0,0.25)',
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: 'rgba(254,205,211,0.3)',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    fontSize: FontSize.xs,
+    color: Colors.white,
+  },
+  sosTriggerBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: '#E11D48',
+    borderRadius: Radius.md,
+    paddingVertical: 12,
+    borderWidth: 1.5,
+    borderColor: Colors.white,
+  },
+  sosTriggerBtnText: {
+    color: Colors.white,
+    fontSize: FontSize.sm,
+    fontWeight: '800',
+    letterSpacing: 0.4,
+  },
+  sosModalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15,23,42,0.72)',
+    justifyContent: 'center',
+    padding: Spacing.lg,
+  },
+  sosModalBox: {
+    backgroundColor: Colors.white,
+    borderRadius: Radius.lg,
+    overflow: 'hidden',
+  },
+  sosModalHeader: {
+    backgroundColor: '#BE123C',
+    padding: Spacing.md,
+    gap: 4,
+  },
+  sosModalTag: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#FECDD3',
+  },
+  sosModalTitle: {
+    fontSize: FontSize.lg,
+    fontWeight: '800',
+    color: Colors.white,
+  },
+  sosModalSub: {
+    fontSize: FontSize.xs,
+    color: '#FFE4E6',
+  },
+  sosStaffBox: {
+    margin: Spacing.md,
+    padding: Spacing.md,
+    backgroundColor: '#FFF1F2',
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: '#FECDD3',
+    gap: 6,
+  },
+  sosStaffMatchedLabel: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#BE123C',
+  },
+  sosStaffName: {
+    fontSize: FontSize.md,
+    fontWeight: '800',
+    color: Colors.textPrimary,
+  },
+  sosStaffCode: {
+    fontSize: FontSize.xs,
+    color: Colors.textMuted,
+  },
+  sosMetricsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 6,
+  },
+  sosMetricPill: {
+    flex: 1,
+    backgroundColor: Colors.white,
+    borderRadius: Radius.sm,
+    padding: 8,
+    borderWidth: 1,
+    borderColor: '#FECDD3',
+  },
+  sosMetricLabel: {
+    fontSize: 9,
+    fontWeight: '700',
+    color: Colors.textMuted,
+  },
+  sosMetricVal: {
+    fontSize: FontSize.sm,
+    fontWeight: '800',
+    color: '#9F1239',
+    marginTop: 2,
+  },
+  sosCallBtn: {
+    marginTop: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: Colors.success,
+    paddingVertical: 10,
+    borderRadius: Radius.md,
+  },
+  sosCallBtnText: {
+    color: Colors.white,
+    fontSize: FontSize.xs,
+    fontWeight: '800',
+  },
+  sosModalActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 8,
+    padding: Spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+  },
+  sosCloseBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: Radius.md,
+  },
+  sosCloseBtnText: {
+    fontSize: FontSize.xs,
+    fontWeight: '700',
+    color: Colors.textMuted,
+  },
+  sosTrackBtn: {
+    backgroundColor: '#E11D48',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: Radius.md,
+  },
+  sosTrackBtnText: {
+    fontSize: FontSize.xs,
+    fontWeight: '800',
     color: Colors.white,
   },
   callBtn: {

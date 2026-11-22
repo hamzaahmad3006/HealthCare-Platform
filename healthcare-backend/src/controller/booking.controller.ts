@@ -23,6 +23,7 @@ import { rescheduleBooking, canRescheduleBooking, cancelPlannedVisits } from '..
 
 import { assertEligibleDoctor, findEligibleDoctor } from '../helper/doctorEligibility.helper';
 import { actOnDoctorBooking } from '../helper/doctorBooking.helper';
+import { dispatchEmergencySos } from '../helper/emergencySos.helper';
 
 const FutureStartSchema = z.string().datetime({ offset: true }).refine(value => new Date(value).getTime() > Date.now(), 'Choose a future date and time');
 
@@ -582,5 +583,18 @@ export const bookingController = {
       await Promise.all(result.notificationIds.map(id => notificationQueue.add('send', { notificationLogId: id }).catch(() => null)));
       success(res, result.updated);
     } catch (err) { next(err); }
+  },
+
+  // 1-Click Emergency SOS Priority Dispatch — finds nearest available staff & sends priority ping
+  async emergencySos(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      if (!req.user) throw new UnauthorizedError('UNAUTHENTICATED');
+      if (!['CUSTOMER', 'ADMIN'].includes(req.user.role)) throw new ForbiddenError('FORBIDDEN');
+
+      const result = await dispatchEmergencySos(req.user.sub, req.body);
+      success(res, result, 201);
+    } catch (err) {
+      next(err);
+    }
   },
 };

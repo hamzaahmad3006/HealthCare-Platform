@@ -1,12 +1,43 @@
 import type { MaterialIconName } from '../../../types/icons.types';
 import { useCallback, useEffect, useState } from 'react';
+import { Alert } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import { api } from '../../../api/client';
+import { api, extractApiError } from '../../../api/client';
 import { API } from '../../../api/endpoints';
 import { useAppSelector } from '../../../store';
+import { getCurrentCoords } from '../../../utils/location';
 import type { CustomerTabNavigationProp } from '../../../navigation/types';
 import type { Booking } from '../../../types/booking.types';
 import type { ApiServiceType } from '../../../types/useNewBooking.types';
+
+export type SosServiceCode = 'AMBULANCE' | 'NURSING' | 'VISITING_DOCTOR';
+
+export interface MobileEmergencySosResult {
+  booking: {
+    id: string;
+    bookingNumber: string;
+    status: string;
+    urgencyLevel: string;
+    serviceType?: { code: string; name: string };
+    patient?: { fullName: string };
+    address?: { line1: string; area: string };
+  };
+  visit: {
+    id: string;
+    status: string;
+    sequenceNo: number;
+  };
+  dispatchedStaff: {
+    userId: string;
+    fullName: string;
+    phone: string;
+    staffCode: string;
+    distanceKm: number;
+    etaMinutes: number;
+  } | null;
+  pingedStaffCount: number;
+  priorityLevel: 'CRITICAL_SOS';
+}
 
 type HomeNavProp = CustomerTabNavigationProp<'Home'>;
 
@@ -44,6 +75,11 @@ export function useHome() {
   const [loading, setLoading] = useState(true);
   const [services, setServices] = useState<ServiceOption[]>([]);
   const [servicesLoading, setServicesLoading] = useState(true);
+
+  const [sosUnit, setSosUnit] = useState<SosServiceCode>('AMBULANCE');
+  const [sosNotes, setSosNotes] = useState('');
+  const [sosLoading, setSosLoading] = useState(false);
+  const [sosResult, setSosResult] = useState<MobileEmergencySosResult | null>(null);
 
   const fetchNext = useCallback(async (): Promise<void> => {
     try {
@@ -87,6 +123,30 @@ export function useHome() {
   const goToNewBooking = (serviceTypeId?: string): void => navigation.navigate('NewBooking', serviceTypeId ? { serviceTypeId } : undefined);
   const goToNotifications = (): void => navigation.navigate('Notifications');
 
+  const triggerEmergencySos = async (): Promise<void> => {
+    if (sosLoading) return;
+    setSosLoading(true);
+    try {
+      const coords = await getCurrentCoords().catch(() => null);
+      const { data } = await api.post<{ success: true; data: MobileEmergencySosResult }>(
+        API.BOOKINGS.EMERGENCY_SOS,
+        {
+          serviceTypeCode: sosUnit,
+          ...(sosNotes.trim() ? { emergencyNotes: sosNotes.trim() } : {}),
+          ...(coords ? { latitude: coords.latitude, longitude: coords.longitude } : {}),
+          source: 'MOBILE',
+        },
+      );
+      setSosResult(data.data);
+      setSosNotes('');
+      void fetchNext();
+    } catch (err) {
+      Alert.alert('Emergency SOS Failed', extractApiError(err));
+    } finally {
+      setSosLoading(false);
+    }
+  };
+
   return {
     firstName,
     greeting,
@@ -97,5 +157,13 @@ export function useHome() {
     goToBooking,
     goToNewBooking,
     goToNotifications,
+    sosUnit,
+    setSosUnit,
+    sosNotes,
+    setSosNotes,
+    sosLoading,
+    sosResult,
+    dismissSosResult: () => setSosResult(null),
+    triggerEmergencySos,
   };
 }

@@ -1,11 +1,14 @@
 import { useState, useRef, useEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { Menu, X, LogOut, User as UserIcon, Calendar, Settings, ChevronDown, FileText, Users, Plus } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { Menu, X, LogOut, User as UserIcon, Calendar, Settings, ChevronDown, FileText, Users, Plus, Siren, Loader2 } from 'lucide-react';
 import clsx from 'clsx';
 import { Button } from '../../constant/Button';
 import { BrandLogo } from './BrandLogo';
 import { NotificationBell } from './NotificationBell';
+import { triggerOneClickEmergencySos } from '../booking/EmergencySosPanel';
+import { extractApiError } from '../../helper/axios';
 import type { RootState } from '../../redux/store';
 import { useLogout } from '../../hooks/useLogout';
 
@@ -34,13 +37,33 @@ interface TopNavProps {
 
 export function TopNav({ variant = 'solid' }: TopNavProps): JSX.Element {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [sosLoading, setSosLoading] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
   const logout = useLogout();
   const { accessToken, user } = useSelector((state: RootState) => state.auth);
 
   const isLoggedIn = Boolean(accessToken);
   const isAdmin = user?.role === 'ADMIN';
   const links = isLoggedIn ? AUTH_LINKS : PUBLIC_LINKS;
+
+  const handleQuickSos = async (): Promise<void> => {
+    if (sosLoading) return;
+    setSosLoading(true);
+    try {
+      const res = await triggerOneClickEmergencySos({ serviceTypeCode: 'AMBULANCE' });
+      toast.success(
+        res.dispatchedStaff
+          ? `🚨 Emergency SOS Dispatched! ${res.dispatchedStaff.fullName} (${res.dispatchedStaff.distanceKm} km away) is en route.`
+          : `🚨 Emergency SOS #${res.booking.bookingNumber} dispatched!`,
+      );
+      navigate(`/my-bookings/${res.booking.id}`);
+    } catch (err) {
+      toast.error(extractApiError(err).message || 'Could not dispatch SOS');
+    } finally {
+      setSosLoading(false);
+    }
+  };
 
   const handleLogout = async (): Promise<void> => {
     setMobileOpen(false);
@@ -113,6 +136,25 @@ export function TopNav({ variant = 'solid' }: TopNavProps): JSX.Element {
         <div className="hidden md:flex items-center gap-2.5">
           {isLoggedIn ? (
             <>
+              {user?.role === 'CUSTOMER' ? (
+                <button
+                  type="button"
+                  onClick={() => void handleQuickSos()}
+                  disabled={sosLoading}
+                  title="1-Click Emergency SOS Priority Dispatch"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white text-xs font-extrabold shadow-sm shadow-rose-600/30 transition-all cursor-pointer"
+                >
+                  {sosLoading ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <>
+                      <span className="h-2 w-2 rounded-full bg-white animate-ping" />
+                      <Siren className="h-3.5 w-3.5" />
+                    </>
+                  )}
+                  <span>{sosLoading ? 'SOS...' : '1-Click SOS'}</span>
+                </button>
+              ) : null}
               {user?.role === 'CUSTOMER' && location.pathname !== '/book' ? (
                 <Link to="/book">
                   <Button size="sm" leftIcon={<Plus className="h-3.5 w-3.5" />}>

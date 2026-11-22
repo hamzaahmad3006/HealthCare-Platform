@@ -28,6 +28,8 @@ export interface ApiVisit {
     bookingNumber: string;
     customerUserId: string;
     patientId: string;
+    urgencyLevel?: 'NORMAL' | 'URGENT' | 'EMERGENCY';
+    specialInstructions?: string | null;
     patient?: { fullName: string } | null;
     address?: {
       label?: string | null;

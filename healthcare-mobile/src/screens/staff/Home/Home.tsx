@@ -38,7 +38,7 @@ function minutesUntil(iso: string): string {
 
 export function StaffHome(): JSX.Element {
   const {
-    loading, todayCount, completedCount, nextPatient, laterToday,
+    loading, todayCount, completedCount, nextPatient, emergencyVisit, laterToday,
     available, togglingDuty, toggleDuty, staffCode, fullName,
   } = useStaffHome();
   const onDuty = available;
@@ -104,6 +104,31 @@ export function StaffHome(): JSX.Element {
           <Text style={styles.greetingTitle}>Hello, {fullName.trim().split(/\s+/)[0]}</Text>
           <Text style={styles.greetingSubtitle}>Here is your schedule for today.</Text>
         </View>
+
+        {/* ── Active Emergency SOS Priority Ping Alert ── */}
+        {emergencyVisit && (
+          <TouchableOpacity
+            style={styles.sosAlertCard}
+            activeOpacity={0.85}
+            onPress={() => navigation.navigate('VisitDetail', { id: emergencyVisit.visitId })}
+          >
+            <View style={styles.sosAlertTopRow}>
+              <MaterialDesignIcons name="alarm-light" size={18} color="#FECDD3" />
+              <Text style={styles.sosAlertBadgeText}>🚨 EMERGENCY SOS PRIORITY PING</Text>
+            </View>
+            <Text style={styles.sosAlertPatient}>
+              {emergencyVisit.patientName} • {emergencyVisit.serviceLabel}
+            </Text>
+            {emergencyVisit.addressLine && (
+              <Text style={styles.sosAlertAddress}>
+                📍 {emergencyVisit.addressLine}{emergencyVisit.addressCity ? `, ${emergencyVisit.addressCity}` : ''}
+              </Text>
+            )}
+            <View style={styles.sosAlertActionRow}>
+              <Text style={styles.sosAlertActionText}>Respond to Emergency Visit Immediately →</Text>
+            </View>
+          </TouchableOpacity>
+        )}
 
         {/* ── On Duty toggle card ── */}
         <TouchableOpacity
@@ -320,6 +345,47 @@ const styles = StyleSheet.create({
 
   /* Greeting */
   greeting: { gap: 2 },
+  sosAlertCard: {
+    backgroundColor: '#9F1239',
+    borderRadius: Radius.lg,
+    padding: Spacing.md,
+    borderWidth: 1.5,
+    borderColor: '#FB7185',
+    gap: 6,
+  },
+  sosAlertTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  sosAlertBadgeText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#FECDD3',
+    letterSpacing: 0.6,
+  },
+  sosAlertPatient: {
+    fontSize: FontSize.md,
+    fontWeight: '800',
+    color: Colors.white,
+  },
+  sosAlertAddress: {
+    fontSize: FontSize.xs,
+    color: '#FFE4E6',
+  },
+  sosAlertActionRow: {
+    marginTop: 4,
+    backgroundColor: '#E11D48',
+    borderRadius: Radius.md,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+  },
+  sosAlertActionText: {
+    fontSize: FontSize.xs,
+    fontWeight: '800',
+    color: Colors.white,
+  },
   greetingTitle: {
     fontSize: FontSize.xl,
     fontWeight: '700',

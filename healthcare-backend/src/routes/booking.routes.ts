@@ -8,6 +8,7 @@ import { verifiedStaff } from '../middleware/verifiedStaff.middleware';
 const router = Router();
 
 router.post('/', authenticateToken, idempotencyMiddleware, bookingController.create);
+router.post('/emergency-sos', authenticateToken, adminOrCustomer, bookingController.emergencySos);
 router.get('/', authenticateToken, bookingController.list);
 router.get('/:id', authenticateToken, bookingController.getById);
 router.patch('/:id/confirm', authenticateToken, adminOnly, bookingController.confirm);

@@ -153,6 +153,8 @@ export const visitController = {
                 bookingNumber: true,
                 customerUserId: true,
                 patientId: true,
+                urgencyLevel: true,
+                specialInstructions: true,
                 patient: { select: { fullName: true } },
                 address: {
                   select: {
